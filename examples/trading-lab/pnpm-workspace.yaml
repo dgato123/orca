@@ -1,0 +1,4 @@
+# Own workspace: keeps this standalone web app out of the Orca root install and lockfile.
+packages:
+  - .
+minimumReleaseAge: 4320
