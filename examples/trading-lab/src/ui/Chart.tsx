@@ -8,10 +8,13 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { HORIZON } from '../engine/analyze.ts'
-import type { Candle } from '../engine/candles.ts'
+import { lowerBound, type Candle } from '../engine/candles.ts'
 import { COLORS, formatPrice, formatTime } from './format.ts'
 import { Overlay } from './overlay.ts'
 import { drawingShapes, type Drawing, type Pt, type Shape, type Tool } from './shapes.ts'
+
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: UTCTimestamp is a nominal brand over Unix seconds.
+const stamp = (seconds: number): UTCTimestamp => seconds as UTCTimestamp
 
 const FUTURE_BARS = 40
 const THEMES = {
@@ -26,6 +29,8 @@ type Props = {
   theme: Theme
   /** Changing this resets the visible range. */
   viewKey: string
+  /** Time the reset view is built around; the last candle when null. */
+  focus: number | null
   shapes: Shape[]
   drawings: Drawing[]
   tool: Tool
@@ -34,7 +39,7 @@ type Props = {
 }
 
 export function Chart(props: Props) {
-  const { candles, tf, theme, viewKey, shapes, drawings, tool, onDraw, onErase } = props
+  const { candles, tf, theme, viewKey, focus, shapes, drawings, tool, onDraw, onErase } = props
   const host = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
   const price = useRef<ISeriesApi<'Candlestick'> | null>(null)
@@ -70,7 +75,7 @@ export function Chart(props: Props) {
     c.priceScale('right').applyOptions({ scaleMargins: { top: 0.1, bottom: 0.16 } })
     overlay.current = new Overlay()
     price.current.attachPrimitive(overlay.current)
-    c.subscribeCrosshairMove((e) => setHovered((e.time as number | undefined) ?? null))
+    c.subscribeCrosshairMove((e) => setHovered(typeof e.time === 'number' ? e.time : null))
     return () => c.remove()
   }, [])
 
@@ -89,27 +94,24 @@ export function Chart(props: Props) {
     // Empty future slots give the time axis dates under the projection.
     const future = last
       ? Array.from({ length: FUTURE_BARS }, (_, i) => ({
-          time: (last.time + (i + 1) * tf) as UTCTimestamp
+          time: stamp(last.time + (i + 1) * tf)
         }))
       : []
-    price.current!.setData([
-      ...candles.map((c) => ({ ...c, time: c.time as UTCTimestamp })),
-      ...future
-    ])
+    price.current!.setData([...candles.map((c) => ({ ...c, time: stamp(c.time) })), ...future])
     volume.current!.setData(
       candles.map((c) => ({
-        time: c.time as UTCTimestamp,
+        time: stamp(c.time),
         value: c.volume,
         color: `${c.close >= c.open ? COLORS.up : COLORS.down}55`
       }))
     )
   }, [candles, tf])
 
-  const count = useRef(0)
-  count.current = candles.length
+  const anchor = useRef(0)
+  anchor.current = focus === null ? candles.length : lowerBound(candles, focus + 1)
   useEffect(() => {
     const bars = Math.max(80, Math.round(host.current!.clientWidth / 9))
-    const end = count.current + HORIZON + 5
+    const end = anchor.current + HORIZON + 5
     chart.current!.timeScale().setVisibleLogicalRange({ from: end - bars, to: end })
     chart.current!.priceScale('right').applyOptions({ autoScale: true })
   }, [viewKey])

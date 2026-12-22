@@ -5,16 +5,11 @@ import { analyze, WARMUP, type Analysis } from '../engine/analyze.ts'
 import { lowerBound, nextCutoff, resample } from '../engine/candles.ts'
 import { settle, type Prediction } from '../engine/outcome.ts'
 import { AssetList } from './AssetList.tsx'
+import { BacktestPanel } from './BacktestPanel.tsx'
 import { Chart } from './Chart.tsx'
 import { GenerateDialog, ImportDialog, ReplayDialog } from './Dialogs.tsx'
 import { formatInterval, formatTime } from './format.ts'
-import {
-  AnalysisPanel,
-  BacktestPanel,
-  PredictionsPanel,
-  SavedPanel,
-  StrategiesPanel
-} from './Panels.tsx'
+import { AnalysisPanel, PredictionsPanel, SavedPanel, StrategiesPanel } from './Panels.tsx'
 import { analysisShapes, predictionShapes, type Drawing, type Tool } from './shapes.ts'
 import { Toast, type ToastMessage } from './Toast.tsx'
 import { Toolbar } from './Toolbar.tsx'
@@ -22,14 +17,14 @@ import { TopBar } from './TopBar.tsx'
 import { useBacktest } from './use-backtest.ts'
 import { useWorkspace } from './use-workspace.ts'
 
-const TABS = {
-  analise: 'Análise',
-  estrategias: 'Estratégias',
-  replay: 'Previsões',
-  backtest: 'Backtest',
-  salvas: 'Salvas'
-}
-type Tab = keyof typeof TABS
+const TABS = [
+  { id: 'analise', label: 'Análise' },
+  { id: 'estrategias', label: 'Estratégias' },
+  { id: 'replay', label: 'Previsões' },
+  { id: 'backtest', label: 'Backtest' },
+  { id: 'salvas', label: 'Salvas' }
+] as const
+type Tab = (typeof TABS)[number]['id']
 
 const NO_DRAWINGS: Drawing[] = []
 
@@ -69,7 +64,7 @@ export function App() {
 
   const changeDrawings = (value: Drawing[]): void => {
     setDrawingsBy((now) => ({ ...now, [dataset.id]: value }))
-    persist(db.put('settings', { id: `drawings:${dataset.id}`, value }))
+    persist(db.put('drawings', { id: dataset.id, items: value }))
   }
 
   const revealed = useMemo(() => {
@@ -330,6 +325,7 @@ export function App() {
           tf={tf}
           theme={prefs.theme}
           viewKey={`${dataset.id}|${tf}|${cutoff !== null}|${analysis?.time ?? ''}`}
+          focus={analysis?.time ?? null}
           shapes={shapes}
           drawings={drawings}
           tool={tool}
@@ -350,13 +346,17 @@ export function App() {
           onRemove={removeDataset}
         />
         <div className="tabs" role="tablist">
-          {(Object.keys(TABS) as Tab[]).map((id) => (
+          {TABS.map(({ id, label }) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-              {TABS[id]}
+              {label}
             </button>
           ))}
         </div>
-        <section className="panel" role="tabpanel" aria-label={TABS[tab]}>
+        <section
+          className="panel"
+          role="tabpanel"
+          aria-label={TABS.find((t) => t.id === tab)?.label}
+        >
           {tab === 'analise' && <AnalysisPanel analysis={analysis} origin={origin} />}
           {tab === 'estrategias' && (
             <StrategiesPanel

@@ -103,16 +103,18 @@ function toTable(text: string): { rows: unknown[][]; decimalComma: boolean } {
     const json: unknown = JSON.parse(clean)
     const list: unknown = Array.isArray(json)
       ? json
-      : Object.values(json as object).find(Array.isArray)
+      : typeof json === 'object' && json
+        ? Object.values(json).find(Array.isArray)
+        : undefined
     if (!Array.isArray(list) || list.length === 0) {
       throw new Error('O JSON não contém uma lista de candles.')
     }
     if (Array.isArray(list[0])) {
-      return { rows: list as unknown[][], decimalComma: false }
+      return { rows: list, decimalComma: false }
     }
-    const keys = Object.keys(list[0] as object)
+    const keys = Object.keys(list[0])
     return {
-      rows: [keys, ...list.map((o) => keys.map((k) => (o as Record<string, unknown>)?.[k]))],
+      rows: [keys, ...list.map((o) => keys.map((k) => o?.[k]))],
       decimalComma: false
     }
   }

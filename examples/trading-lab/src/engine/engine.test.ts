@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { analyze, WARMUP, type Plan } from './analyze.ts'
 import { runBacktest } from './backtest.ts'
 import { nextCutoff, resample, type Candle } from './candles.ts'
-import { generate, SCENARIOS, type Scenario } from './generate.ts'
+import { generate, SCENARIO_IDS, type Scenario } from './generate.ts'
 import { classify, settle, type Prediction } from './outcome.ts'
 import { parseCandles } from './parse.ts'
 import { STRATEGIES } from './strategies.ts'
@@ -22,7 +22,7 @@ const bar = (high: number, low: number): Candle => ({
 const long: Plan = { dir: 1, entry: 100, zone: [99, 101], stop: 95, targets: [105, 110, 115] }
 
 test('every scenario yields valid, reproducible candles', () => {
-  for (const s of Object.keys(SCENARIOS) as Scenario[]) {
+  for (const s of SCENARIO_IDS) {
     const c = series(s)
     assert.equal(c.length, 900)
     assert.deepEqual(c, series(s))
@@ -33,7 +33,7 @@ test('every scenario yields valid, reproducible candles', () => {
 
 test('every strategy fires on both sides somewhere', () => {
   const seen = new Set<string>()
-  for (const s of Object.keys(SCENARIOS) as Scenario[]) {
+  for (const s of SCENARIO_IDS) {
     const c = series(s)
     for (let i = WARMUP; i < c.length; i += 1) {
       for (const hit of analyze(c.slice(0, i), 900, ids, 3).signals) {

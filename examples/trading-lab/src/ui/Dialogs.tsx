@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Dataset } from '../db.ts'
 import { inferInterval, TIMEFRAMES } from '../engine/candles.ts'
-import { SCENARIOS, type Scenario } from '../engine/generate.ts'
+import { SCENARIO_IDS, SCENARIOS } from '../engine/generate.ts'
 import { parseCandles } from '../engine/parse.ts'
 import { createSynthetic } from './demo.ts'
 import { formatInterval } from './format.ts'
@@ -35,8 +35,11 @@ export function ImportDialog({ onClose, onCreate }: Props) {
   const submit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
-    const file = form.get('file') as File
+    const file = form.get('file')
     try {
+      if (!(file instanceof File)) {
+        throw new Error('Escolha um arquivo.')
+      }
       if (file.size > MAX_FILE_MB * 1e6) {
         throw new Error(`O arquivo passa de ${MAX_FILE_MB} MB.`)
       }
@@ -86,7 +89,7 @@ export function GenerateDialog({ onClose, onCreate }: Props) {
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
-    const scenario = form.get('scenario') as Scenario
+    const scenario = SCENARIO_IDS.find((s) => s === form.get('scenario')) ?? 'aleatorio'
     const name = String(form.get('name')).trim() || `SIM-${SCENARIOS[scenario]} ${seed}`
     const dataset = createSynthetic(name, {
       scenario,
@@ -104,9 +107,9 @@ export function GenerateDialog({ onClose, onCreate }: Props) {
         <label>
           Cenário
           <select name="scenario">
-            {Object.entries(SCENARIOS).map(([id, label]) => (
+            {SCENARIO_IDS.map((id) => (
               <option key={id} value={id}>
-                {label}
+                {SCENARIOS[id]}
               </option>
             ))}
           </select>

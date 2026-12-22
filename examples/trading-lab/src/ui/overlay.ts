@@ -1,8 +1,6 @@
 import type {
   AutoscaleInfo,
-  IChartApi,
   IPrimitivePaneView,
-  ISeriesApi,
   ISeriesPrimitive,
   Logical,
   SeriesAttachedParameter,
@@ -11,12 +9,16 @@ import type {
 import { lowerBound, type Candle } from '../engine/candles.ts'
 import type { Pt, Shape } from './shapes.ts'
 
+type Attached = SeriesAttachedParameter<Time>
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Logical is a nominal brand over number.
+const position = (n: number): Logical => n as Logical
+
 type XY = { x: number; y: number }
 
 /** Draws every analysis, projection and manual drawing on the price pane. */
 export class Overlay implements ISeriesPrimitive<Time> {
-  private chart: IChartApi | null = null
-  private series: ISeriesApi<'Candlestick'> | null = null
+  private chart: Attached['chart'] | null = null
+  private series: Attached['series'] | null = null
   private redraw = (): void => {}
   private shapes: Shape[] = []
   private candles: Candle[] = []
@@ -38,9 +40,9 @@ export class Overlay implements ISeriesPrimitive<Time> {
     ]
   }
 
-  attached({ chart, series, requestUpdate }: SeriesAttachedParameter<Time>): void {
-    this.chart = chart as IChartApi
-    this.series = series as ISeriesApi<'Candlestick'>
+  attached({ chart, series, requestUpdate }: Attached): void {
+    this.chart = chart
+    this.series = series
     this.redraw = requestUpdate
   }
   detached(): void {
@@ -129,8 +131,8 @@ export class Overlay implements ISeriesPrimitive<Time> {
   private xOf(logical: number): number | null {
     const scale = this.chart?.timeScale()
     const whole = Math.floor(logical)
-    const a = scale?.logicalToCoordinate(whole as Logical) ?? null
-    const b = scale?.logicalToCoordinate((whole + 1) as Logical) ?? null
+    const a = scale?.logicalToCoordinate(position(whole)) ?? null
+    const b = scale?.logicalToCoordinate(position(whole + 1)) ?? null
     return a === null || b === null ? null : a + (b - a) * (logical - whole)
   }
 
@@ -183,7 +185,7 @@ export class Overlay implements ISeriesPrimitive<Time> {
         ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y)
         ctx.globalAlpha = 0.45
         ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y)
-        if (shape.label) {
+        if (shape.label && Math.max(a.x, b.x) > 0) {
           const x = Math.max(4, Math.min(a.x, b.x) + 4)
           texts.push({
             text: shape.label,
@@ -273,6 +275,9 @@ export class Overlay implements ISeriesPrimitive<Time> {
     ctx.lineJoin = 'round'
     ctx.strokeStyle = this.halo
     for (const { text, x, y: wanted, color, align } of ordered) {
+      if (x < 0 || x > width) {
+        continue
+      }
       const w = ctx.measureText(text).width
       const wantedLeft = align === 'left' ? x : align === 'right' ? x - w : x - w / 2
       const l = Math.max(2, Math.min(width - w - 2, wantedLeft))

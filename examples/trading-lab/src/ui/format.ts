@@ -32,3 +32,4 @@ export const formatPercent = (f: number | null): string =>
   f === null ? '—' : f.toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
 export const formatR = (r: number): string =>
   `${r > 0 ? '+' : ''}${r.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}R`
+export const tone = (n: number): string => (n > 0 ? 'up' : n < 0 ? 'down' : '')

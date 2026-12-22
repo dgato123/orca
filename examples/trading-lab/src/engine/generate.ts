@@ -1,6 +1,19 @@
 import type { Candle } from './candles.ts'
 
-export const SCENARIOS = {
+export const SCENARIO_IDS = [
+  'alta',
+  'baixa',
+  'lateral',
+  'rompimento',
+  'falso',
+  'sweep',
+  'reversao',
+  'altaVol',
+  'baixaVol',
+  'aleatorio'
+] as const
+export type Scenario = (typeof SCENARIO_IDS)[number]
+export const SCENARIOS: Record<Scenario, string> = {
   alta: 'Tendência de alta',
   baixa: 'Tendência de baixa',
   lateral: 'Mercado lateralizado',
@@ -12,7 +25,6 @@ export const SCENARIOS = {
   baixaVol: 'Baixa volatilidade',
   aleatorio: 'Cenários aleatórios'
 }
-export type Scenario = keyof typeof SCENARIOS
 export type GeneratorOptions = {
   scenario: Scenario
   seed: number
@@ -82,7 +94,7 @@ function segments(scenario: Scenario, rnd: () => number): Segment[] {
     case 'baixaVol':
       return [{ bars: n(40, 80), drift: side * 0.05, noise: 0.3 }]
     case 'aleatorio': {
-      const others = (Object.keys(SCENARIOS) as Scenario[]).filter((s) => s !== 'aleatorio')
+      const others = SCENARIO_IDS.filter((s) => s !== 'aleatorio')
       return segments(others[Math.floor(rnd() * others.length)], rnd)
     }
   }

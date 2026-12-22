@@ -19,8 +19,10 @@ Use Node 22.18 ou mais novo. Não há variáveis de ambiente.
 ```sh
 pnpm install
 pnpm dev
-pnpm test
 ```
+
+Os testes do motor rodam na raiz do repositório:
+`pnpm test examples/trading-lab/src/engine/engine.test.ts`.
 
 ## Onde mexer
 

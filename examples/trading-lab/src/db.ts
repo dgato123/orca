@@ -1,6 +1,8 @@
 import type { Candle } from './engine/candles.ts'
 import type { Analysis } from './engine/analyze.ts'
 import type { Prediction } from './engine/outcome.ts'
+import type { Theme } from './ui/Chart.tsx'
+import type { Drawing } from './ui/shapes.ts'
 
 export type Dataset = {
   id: string
@@ -20,14 +22,23 @@ export type SavedAnalysis = {
   savedAt: number
   analysis: Analysis
 }
+export type Preferences = {
+  theme: Theme
+  selected: string[]
+  minConfluence: number
+  datasetId: string
+  target: 1 | 2 | 3
+  costPercent: number
+}
 type Stores = {
   datasets: Dataset
   predictions: Prediction
   analyses: SavedAnalysis
-  settings: { id: string; value: unknown }
+  drawings: { id: string; items: Drawing[] }
+  preferences: { id: string; value: Preferences }
 }
 type StoreName = keyof Stores
-const NAMES: StoreName[] = ['datasets', 'predictions', 'analyses', 'settings']
+const NAMES: StoreName[] = ['datasets', 'predictions', 'analyses', 'drawings', 'preferences']
 
 let connection: Promise<IDBDatabase> | null = null
 function open(): Promise<IDBDatabase> {
