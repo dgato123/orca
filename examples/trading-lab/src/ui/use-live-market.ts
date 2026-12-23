@@ -54,7 +54,6 @@ export function useLiveMarket(
     .join()
   const [status, setStatus] = useState<LiveStatus>('conectando')
 
-  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- Cleanup aborts pending connects and drop() closes every open socket.
   useEffect(() => {
     const intervals = wanted.split(',').map(Number)
     const abort = new AbortController()
