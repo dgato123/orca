@@ -253,7 +253,7 @@ aside {
   border-left: 1px solid var(--line);
 }
 .assets {
-  max-height: 190px;
+  max-height: 280px;
   overflow-y: auto;
 }
 .list {

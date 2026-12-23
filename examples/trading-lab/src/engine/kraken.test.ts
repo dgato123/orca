@@ -32,5 +32,6 @@ test('errors, heartbeats and broken prices never become candles', () => {
   assert.throws(() => parseHistory({ error: ['EGeneral:Too many requests'] }), /Too many/)
   assert.throws(() => parseHistory('x'), /inesperada/)
   assert.deepEqual(parseStream('{"channel":"heartbeat"}'), [])
+  assert.throws(() => parseStream('{"error":"Already subscribed","success":false}'), /Already/)
   assert.deepEqual(parseStream(tick.replace('"low":1.06997', '"low":null')), [])
 })

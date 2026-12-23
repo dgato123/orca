@@ -4,6 +4,7 @@ import type { Dataset, SavedAnalysis } from '../db.ts'
 import { analyze, WARMUP, type Analysis } from '../engine/analyze.ts'
 import { lowerBound, nextCutoff, resample } from '../engine/candles.ts'
 import { settle, type Prediction } from '../engine/outcome.ts'
+import { ActionBar, type Action } from './ActionBar.tsx'
 import { AssetList } from './AssetList.tsx'
 import { BacktestPanel } from './BacktestPanel.tsx'
 import { Chart } from './Chart.tsx'
@@ -17,7 +18,7 @@ import { Toast, type ToastMessage } from './Toast.tsx'
 import { Toolbar } from './Toolbar.tsx'
 import { TopBar } from './TopBar.tsx'
 import { useBacktest } from './use-backtest.ts'
-import { useLiveMarket } from './use-live-market.ts'
+import { FIRST_IMPORTED, hasOwnTimeframe, useLiveMarket } from './use-live-market.ts'
 import { useWorkspace } from './use-workspace.ts'
 
 const NO_DRAWINGS: Drawing[] = []
@@ -43,7 +44,8 @@ export function App() {
   const [chosenTf, setTf] = useState<number | null>(null)
   const [cutoff, setCutoff] = useState<number | null>(null)
   const isLive = !stored.some((d) => d.id === prefs.datasetId)
-  const live = useLiveMarket((isLive && chosenTf) || 900)
+  const loadsTf = isLive && !hasOwnTimeframe(prefs.datasetId)
+  const live = useLiveMarket((loadsTf && chosenTf) || 900, prefs.allMarkets)
   const datasets = [...live.assets, ...stored]
   const dataset = datasets.find((d) => d.id === prefs.datasetId) ?? datasets[0]
   const base = dataset.interval
@@ -86,14 +88,19 @@ export function App() {
   const finished = isLive ? dataset.candles.slice(0, -1) : dataset.candles
   const own = predictions.filter((p) => p.datasetId === dataset.id)
 
-  const select = (d: Dataset): void => {
+  const select = (d: Pick<Dataset, 'id'>, allMarkets = prefs.allMarkets): void => {
     backtest.reset()
-    patchPrefs({ datasetId: d.id })
+    patchPrefs({ datasetId: d.id, allMarkets })
     setTf(null)
     setCutoff(null)
     setAnalysis(null)
     // A pending undo could restore an analysis that belongs to another asset.
     setToast(null)
+  }
+  const importMarkets = (): void => {
+    select({ id: isLive && !loadsTf ? dataset.id : FIRST_IMPORTED }, true)
+    live.reload()
+    setToast({ text: 'Carregando M1, M5, M15 e H1 de BTC/USD e EUR/USD, sempre atualizados.' })
   }
   const create = (d: Dataset, note: string): void => {
     setDatasets([...stored, d])
@@ -201,7 +208,7 @@ export function App() {
   }
   const changeTf = (value: number): void => {
     setTf(value)
-    if (isLive) {
+    if (loadsTf) {
       // Live timeframes load separately, and a longer candle would reveal hidden prices.
       setCutoff(null)
       backtest.reset()
@@ -285,7 +292,8 @@ export function App() {
     })
   }
 
-  const actions: { label: string; run: () => void; pressed?: boolean; main?: boolean }[] = [
+  const actions: Action[] = [
+    { label: 'IMPORTAR M1 M5 M15 H1', run: importMarkets },
     { label: 'IMPORT HISTORICAL DATA', run: () => setDialog('import') },
     { label: 'GENERATE SIMULATION', run: () => setDialog('generate') },
     { label: 'ANALYZE CHART', run: runAnalysis, main: true },
@@ -309,18 +317,7 @@ export function App() {
         onTheme={(theme) => patchPrefs({ theme })}
       />
 
-      <nav className="actions" aria-label="Controles principais">
-        {actions.map((a) => (
-          <button
-            key={a.label}
-            className={a.main ? 'primary' : ''}
-            aria-pressed={a.pressed}
-            onClick={a.run}
-          >
-            {a.label}
-          </button>
-        ))}
-      </nav>
+      <ActionBar actions={actions} />
 
       <OriginBar
         dataset={dataset}
@@ -353,6 +350,7 @@ export function App() {
           datasets={datasets}
           current={dataset}
           revealed={revealed}
+          replaying={cutoff !== null}
           onSelect={select}
           onRemove={removeDataset}
         />

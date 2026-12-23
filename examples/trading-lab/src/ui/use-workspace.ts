@@ -12,7 +12,8 @@ const DEFAULTS: Preferences = {
   minConfluence: 3,
   datasetId: '',
   target: 2,
-  costPercent: 0.05
+  costPercent: 0.05,
+  allMarkets: false
 }
 
 /** State kept in IndexedDB; keeps working in memory when storage is unavailable. */

@@ -31,9 +31,12 @@ export function parseHistory(json: unknown): Candle[] {
 
 export type Tick = { symbol: string; interval: number; candle: Candle }
 
-/** Candles in one stream message; empty for heartbeats, acknowledgements and other channels. */
+/** Candles in one stream message; empty for heartbeats and acknowledgements. Throws if refused. */
 export function parseStream(text: string): Tick[] {
   const message = JSON.parse(text)
+  if (message?.success === false) {
+    throw new Error(String(message.error))
+  }
   if (message?.channel !== 'ohlc' || !Array.isArray(message.data)) {
     return []
   }

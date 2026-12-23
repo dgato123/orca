@@ -29,6 +29,8 @@ export type Preferences = {
   datasetId: string
   target: 1 | 2 | 3
   costPercent: number
+  /** Keeps M1, M5, M15 and H1 of every live market loaded. */
+  allMarkets: boolean
 }
 type Stores = {
   datasets: Dataset
