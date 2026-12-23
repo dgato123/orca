@@ -1,5 +1,5 @@
 import type { Dataset } from '../db.ts'
-import { availableTimeframes } from '../engine/candles.ts'
+import { availableTimeframes, TIMEFRAMES } from '../engine/candles.ts'
 import type { Theme } from './Chart.tsx'
 import { formatInterval } from './format.ts'
 
@@ -28,11 +28,13 @@ export function TopBar(props: {
         ))}
       </select>
       <div className="frames" role="group" aria-label="Timeframe">
-        {availableTimeframes(current.interval).map((x) => (
-          <button key={x} aria-pressed={x === tf} onClick={() => onTimeframe(x)}>
-            {formatInterval(x)}
-          </button>
-        ))}
+        {(current.kind === 'ao vivo' ? TIMEFRAMES : availableTimeframes(current.interval)).map(
+          (x) => (
+            <button key={x} aria-pressed={x === tf} onClick={() => onTimeframe(x)}>
+              {formatInterval(x)}
+            </button>
+          )
+        )}
       </div>
       <button className="theme" onClick={() => onTheme(theme === 'claro' ? 'escuro' : 'claro')}>
         Tema {theme === 'claro' ? 'escuro' : 'claro'}

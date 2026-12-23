@@ -83,9 +83,11 @@ export class Overlay implements ISeriesPrimitive<Time> {
     const base =
       t > last.time
         ? candles.length - 1 + (t - last.time) / tf
-        : // The candle containing `t`, so shapes keep their place on a higher timeframe.
-          lowerBound(candles, t + 1) - 1
-    return Math.max(0, base) + ((bars ?? 0) * (shape.tf ?? tf)) / tf
+        : t < candles[0].time
+          ? (t - candles[0].time) / tf
+          : // The candle containing `t`, so shapes keep their place on a higher timeframe.
+            lowerBound(candles, t + 1) - 1
+    return base + ((bars ?? 0) * (shape.tf ?? tf)) / tf
   }
 
   timeAt(x: number): number | null {

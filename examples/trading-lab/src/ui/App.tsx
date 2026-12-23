@@ -8,34 +8,26 @@ import { AssetList } from './AssetList.tsx'
 import { BacktestPanel } from './BacktestPanel.tsx'
 import { Chart } from './Chart.tsx'
 import { GenerateDialog, ImportDialog, ReplayDialog } from './Dialogs.tsx'
-import { formatInterval, formatTime } from './format.ts'
+import { formatInterval, kindLabel } from './format.ts'
+import { OriginBar } from './OriginBar.tsx'
 import { AnalysisPanel, PredictionsPanel, SavedPanel, StrategiesPanel } from './Panels.tsx'
 import { analysisShapes, predictionShapes, type Drawing, type Tool } from './shapes.ts'
+import { TABS, type Tab } from './tabs.ts'
 import { Toast, type ToastMessage } from './Toast.tsx'
 import { Toolbar } from './Toolbar.tsx'
 import { TopBar } from './TopBar.tsx'
 import { useBacktest } from './use-backtest.ts'
+import { useLiveMarket } from './use-live-market.ts'
 import { useWorkspace } from './use-workspace.ts'
 
-const TABS = [
-  { id: 'analise', label: 'Análise' },
-  { id: 'estrategias', label: 'Estratégias' },
-  { id: 'replay', label: 'Previsões' },
-  { id: 'backtest', label: 'Backtest' },
-  { id: 'salvas', label: 'Salvas' }
-] as const
-type Tab = (typeof TABS)[number]['id']
-
 const NO_DRAWINGS: Drawing[] = []
-
-const originOf = (d: Dataset): string => `Dados ${d.kind}s: ${d.source}.`
 
 export function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const notify = useCallback((text: string): void => setToast({ text }), [])
   const {
     ready,
-    datasets,
+    datasets: stored,
     setDatasets,
     prefs,
     patchPrefs,
@@ -47,12 +39,15 @@ export function App() {
     setSaved,
     persist
   } = useWorkspace(notify)
-  const dataset = datasets.find((d) => d.id === prefs.datasetId) ?? datasets[0]
-  const base = dataset?.interval ?? 900
   // null follows the asset's own timeframe.
   const [chosenTf, setTf] = useState<number | null>(null)
-  const tf = chosenTf ?? base
   const [cutoff, setCutoff] = useState<number | null>(null)
+  const isLive = !stored.some((d) => d.id === prefs.datasetId)
+  const live = useLiveMarket((isLive && chosenTf) || 900)
+  const datasets = [...live.assets, ...stored]
+  const dataset = datasets.find((d) => d.id === prefs.datasetId) ?? datasets[0]
+  const base = dataset.interval
+  const tf = chosenTf ?? base
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [showPrediction, setShowPrediction] = useState(true)
   const [tool, setTool] = useState<Tool>('cursor')
@@ -60,7 +55,7 @@ export function App() {
   const [dialog, setDialog] = useState<'import' | 'generate' | 'replay' | null>(null)
   const backtest = useBacktest(notify)
 
-  const drawings = drawingsBy[dataset?.id] ?? NO_DRAWINGS
+  const drawings = drawingsBy[dataset.id] ?? NO_DRAWINGS
 
   const changeDrawings = (value: Drawing[]): void => {
     setDrawingsBy((now) => ({ ...now, [dataset.id]: value }))
@@ -68,7 +63,7 @@ export function App() {
   }
 
   const revealed = useMemo(() => {
-    const candles = dataset?.candles ?? []
+    const { candles } = dataset
     return cutoff === null ? candles : candles.slice(0, lowerBound(candles, cutoff))
   }, [dataset, cutoff])
   const visible = useMemo(() => resample(revealed, tf, base), [revealed, tf, base])
@@ -80,11 +75,15 @@ export function App() {
     [analysis, showPrediction]
   )
 
-  if (!ready || !dataset) {
+  // A live candle still forming could flip a signal, so only closed ones are analysed.
+  const closed = isLive && cutoff === null ? visible.slice(0, -1) : visible
+
+  if (!ready) {
     return <p className="loading">Carregando o laboratório…</p>
   }
 
-  const origin = originOf(dataset)
+  const origin = `Dados ${kindLabel(dataset.kind)}: ${dataset.source}.`
+  const finished = isLive ? dataset.candles.slice(0, -1) : dataset.candles
   const own = predictions.filter((p) => p.datasetId === dataset.id)
 
   const select = (d: Dataset): void => {
@@ -97,14 +96,14 @@ export function App() {
     setToast(null)
   }
   const create = (d: Dataset, note: string): void => {
-    setDatasets([...datasets, d])
+    setDatasets([...stored, d])
     persist(db.put('datasets', d))
     select(d)
     setDialog(null)
     setToast({ text: note })
   }
   const removeDataset = (d: Dataset): void => {
-    const rest = datasets.filter((x) => x.id !== d.id)
+    const rest = stored.filter((x) => x.id !== d.id)
     setDatasets(rest)
     persist(db.remove('datasets', d.id))
     if (d.id === dataset.id) {
@@ -119,14 +118,17 @@ export function App() {
     })
   }
 
+  /** Live history is a moving window in one timeframe, so it may not cover an older prediction. */
+  const isSettleable = (p: Prediction): boolean =>
+    p.datasetId === dataset.id &&
+    p.analysis.tf % base === 0 &&
+    (dataset.candles[0]?.time ?? Infinity) <= p.asOf
   const track = (list: Prediction[], reveal: number, ended: boolean): void => {
     const settled = list.map((p) =>
-      p.datasetId === dataset.id ? settle(p, dataset.candles, base, reveal, ended) : p
+      isSettleable(p) ? settle(p, dataset.candles, base, reveal, ended) : p
     )
     setPredictions(settled)
-    settled
-      .filter((p) => p.datasetId === dataset.id)
-      .forEach((p) => persist(db.put('predictions', p)))
+    settled.filter(isSettleable).forEach((p) => persist(db.put('predictions', p)))
   }
 
   const runAnalysis = (): void => {
@@ -135,13 +137,13 @@ export function App() {
       setToast({ text: 'Marque ao menos uma estratégia.' })
       return
     }
-    if (visible.length < WARMUP) {
+    if (closed.length < WARMUP) {
       setToast({
-        text: `A análise precisa de ${WARMUP} candles; ${formatInterval(tf)} tem ${visible.length}.`
+        text: `A análise precisa de ${WARMUP} candles; ${formatInterval(tf)} tem ${closed.length}.`
       })
       return
     }
-    const a = analyze(visible, tf, prefs.selected, prefs.minConfluence)
+    const a = analyze(closed, tf, prefs.selected, prefs.minConfluence)
     setAnalysis(a)
     setShowPrediction(true)
     setTab('analise')
@@ -176,10 +178,14 @@ export function App() {
       setToast({ text: 'NEXT CANDLE funciona dentro do MARKET REPLAY.' })
       return
     }
-    const next = nextCutoff(dataset.candles, cutoff, tf, base)
+    const next = nextCutoff(finished, cutoff, tf, base)
     if (next === null) {
-      track(predictions, cutoff, true)
-      setToast({ text: 'Fim dos dados. Previsões em aberto ficaram inconclusivas.' })
+      track(predictions, cutoff, !isLive)
+      setToast({
+        text: isLive
+          ? 'Você chegou ao presente. Avance de novo quando o próximo candle fechar.'
+          : 'Fim dos dados. Previsões em aberto ficaram inconclusivas.'
+      })
       return
     }
     setCutoff(next)
@@ -193,8 +199,18 @@ export function App() {
     setDialog(null)
     setTab('replay')
   }
+  const changeTf = (value: number): void => {
+    setTf(value)
+    if (isLive) {
+      // Live timeframes load separately, and a longer candle would reveal hidden prices.
+      setCutoff(null)
+      backtest.reset()
+    }
+  }
   const toggleReplay = (): void => {
-    if (cutoff === null) {
+    if (cutoff === null && finished.length < WARMUP + 2) {
+      setToast({ text: `O replay precisa de ao menos ${WARMUP + 2} candles.` })
+    } else if (cutoff === null) {
       setDialog('replay')
     } else {
       setCutoff(null)
@@ -204,7 +220,7 @@ export function App() {
     setTab('backtest')
     const { selected, minConfluence, target, costPercent } = prefs
     const label = `${dataset.name}, ${formatInterval(tf)}. ${origin}`
-    void backtest.start(visible, selected, { minConfluence, target, costPercent }, label)
+    void backtest.start(closed, selected, { minConfluence, target, costPercent }, label)
   }
   const clear = (): void => {
     if (!analysis && drawings.length === 0) {
@@ -280,9 +296,6 @@ export function App() {
     { label: 'CLEAR DRAWINGS', run: clear },
     { label: 'SAVE ANALYSIS', run: save }
   ]
-  const earliest = dataset.candles[Math.min(WARMUP, dataset.candles.length - 1)].time
-  // Leaves at least one hidden candle to reveal.
-  const latest = dataset.candles.at(-2)!.time
 
   return (
     <div className="app" data-tema={prefs.theme}>
@@ -292,7 +305,7 @@ export function App() {
         tf={tf}
         theme={prefs.theme}
         onSelect={select}
-        onTimeframe={setTf}
+        onTimeframe={changeTf}
         onTheme={(theme) => patchPrefs({ theme })}
       />
 
@@ -309,13 +322,11 @@ export function App() {
         ))}
       </nav>
 
-      <p className={`origin ${dataset.kind === 'sintético' ? 'synthetic' : ''}`}>
-        <b>DADOS {dataset.kind.toUpperCase()}S</b>
-        <span>{dataset.source}</span>
-        {cutoff !== null && (
-          <b className="replay">REPLAY até {formatTime(revealed.at(-1)?.time ?? cutoff)} UTC</b>
-        )}
-      </p>
+      <OriginBar
+        dataset={dataset}
+        status={live.status}
+        replayUntil={cutoff === null ? null : (revealed.at(-1)?.time ?? cutoff)}
+      />
 
       <Toolbar tool={tool} onTool={setTool} />
 
@@ -324,7 +335,7 @@ export function App() {
           candles={visible}
           tf={tf}
           theme={prefs.theme}
-          viewKey={`${dataset.id}|${tf}|${cutoff !== null}|${analysis?.time ?? ''}`}
+          viewKey={`${dataset.id}|${tf}|${cutoff !== null}|${analysis?.time ?? ''}|${visible.length > 0}`}
           focus={analysis?.time ?? null}
           shapes={shapes}
           drawings={drawings}
@@ -404,8 +415,8 @@ export function App() {
       {dialog === 'replay' && (
         <ReplayDialog
           dataset={dataset}
-          earliest={earliest}
-          latest={latest}
+          earliest={finished[WARMUP].time}
+          latest={finished.at(-2)!.time}
           onClose={() => setDialog(null)}
           onStart={startReplay}
         />

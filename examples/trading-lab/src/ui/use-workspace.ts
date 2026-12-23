@@ -53,9 +53,8 @@ export function useWorkspace(notify: (text: string) => void) {
         if (!d.length) {
           list.forEach((x) => persist(db.put('datasets', x)))
         }
-        const current = list.find((x) => x.id === preferences?.datasetId) ?? list[0]
         setDatasets(list)
-        setPrefs({ ...DEFAULTS, ...preferences, datasetId: current.id })
+        setPrefs({ ...DEFAULTS, ...preferences })
         setPredictions(p)
         setSaved(a)
         setDrawingsBy(Object.fromEntries(drawn.map((x) => [x.id, x.items])))

@@ -1,7 +1,8 @@
 # Laboratório Gráfico
 
-Terminal web de análise técnica e simulação. Roda inteiro no navegador: sem servidor, sem APIs
-externas, sem corretora e sem dinheiro real. Os dados ficam no IndexedDB de cada navegador.
+Terminal web de análise técnica e simulação. Roda inteiro no navegador: sem servidor próprio,
+sem conta, sem ordens e sem dinheiro real. BTC/USD e EUR/USD chegam ao vivo dos dados públicos da
+Kraken (`api.kraken.com` e `ws.kraken.com`), sem chave. Os dados ficam no IndexedDB de cada navegador.
 
 ## Publicar
 

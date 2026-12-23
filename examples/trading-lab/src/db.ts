@@ -7,8 +7,8 @@ import type { Drawing } from './ui/shapes.ts'
 export type Dataset = {
   id: string
   name: string
-  kind: 'sintético' | 'importado'
-  /** Human-readable origin: generator settings or file name. */
+  kind: 'sintético' | 'importado' | 'ao vivo'
+  /** Human-readable origin: generator settings, file name or exchange. */
   source: string
   interval: number
   candles: Candle[]

@@ -9,7 +9,7 @@ export const COLORS = {
 }
 
 export function formatPrice(p: number): string {
-  const digits = p >= 1000 ? 1 : p >= 10 ? 2 : p >= 1 ? 4 : 6
+  const digits = p >= 1000 ? 1 : p >= 10 ? 2 : p >= 1 ? 5 : 6
   return p.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 export function formatInterval(s: number): string {
@@ -33,3 +33,4 @@ export const formatPercent = (f: number | null): string =>
 export const formatR = (r: number): string =>
   `${r > 0 ? '+' : ''}${r.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}R`
 export const tone = (n: number): string => (n > 0 ? 'up' : n < 0 ? 'down' : '')
+export const kindLabel = (kind: string): string => (kind === 'ao vivo' ? kind : `${kind}s`)
